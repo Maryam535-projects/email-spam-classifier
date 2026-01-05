@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spam Email Classifier</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; display: flex; justify-content: center; align-items: center; }
+        .container { background: white; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); width: 100%; max-width: 1100px; overflow: hidden; }
+        .header { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: white; padding: 30px; text-align: center; }
+        .header h1 { font-size: 2.5rem; margin-bottom: 10px; }
+        .header p { font-size: 1.1rem; opacity: 0.9; }
+        .content { display: flex; min-height: 500px; }
+        .input-section { flex: 1; padding: 30px; border-right: 1px solid #e5e7eb; }
+        .result-section { flex: 1; padding: 30px; background: #f8fafc; }
+        .form-group { margin-bottom: 25px; }
+        label { display: block; margin-bottom: 10px; font-weight: 600; color: #374151; }
+        textarea { width: 100%; height: 200px; padding: 15px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 16px; resize: vertical; transition: border-color 0.3s; }
+        textarea:focus { outline: none; border-color: #4f46e5; }
+        .btn { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: white; border: none; padding: 15px 30px; border-radius: 10px; font-size: 18px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; transition: transform 0.2s, box-shadow 0.2s; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(79,70,229,0.4); }
+        .btn-reset { background: #6b7280; margin-top: 15px; }
+        .btn-reset:hover { box-shadow: 0 10px 25px rgba(107,114,128,0.4); }
+        .result-box { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); margin-bottom: 25px; text-align: center; }
+        .prediction { font-size: 2rem; font-weight: 700; margin-bottom: 15px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .prediction.spam { color: #dc2626; }
+        .prediction.ham { color: #059669; }
+        .confidence { font-size: 1.2rem; color: #6b7280; }
+        .probability-section { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 20px 0; }
+        .probability-box { padding: 15px; border-radius: 10px; text-align: center; }
+        .spam-prob { background: #fee2e2; color: #dc2626; }
+        .ham-prob { background: #d1fae5; color: #059669; }
+        .prob-value { font-size: 1.8rem; font-weight: 700; }
+        .prob-label { font-size: 0.9rem; opacity: 0.8; }
+        .features-section { margin-top: 25px; }
+        .features-title { font-weight: 600; margin-bottom: 10px; color: #374151; }
+        .features-list { display: flex; flex-wrap: wrap; gap: 10px; }
+        .feature-tag { background: #e0e7ff; color: #4f46e5; padding: 5px 15px; border-radius: 20px; font-size: 0.9rem; }
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .stat-box { background: #f3f4f6; padding: 15px; border-radius: 10px; text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: #4f46e5; }
+        .stat-label { font-size: 0.9rem; color: #6b7280; }
+        .examples { margin-top: 30px; padding: 20px; background: #f8fafc; border-radius: 10px; }
+        .examples h3 { margin-bottom: 15px; color: #374151; }
+        .example-btn { background: #e0e7ff; color: #4f46e5; border: none; padding: 8px 15px; border-radius: 20px; margin: 5px; cursor: pointer; font-size: 0.9rem; transition: background 0.3s; }
+        .example-btn:hover { background: #c7d2fe; }
+        .error { background: #fee2e2; color: #dc2626; padding: 15px; border-radius: 10px; margin-top: 20px; text-align: center; }
+        @media (max-width: 768px) { .content { flex-direction: column; } .input-section { border-right: none; border-bottom: 1px solid #e5e7eb; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-mail-bulk"></i> Spam Email Classifier</h1>
+            <p>Trained on Kaggle Spam Mails Dataset | Machine Learning Powered</p>
+        </div>
+        
+        <div class="content">
+            <div class="input-section">
+                <form id="emailForm" method="POST" action="/predict">
+                    <div class="form-group">
+                        <label for="email"><i class="fas fa-envelope"></i> Email Content</label>
+                        <textarea id="email" name="email" placeholder="Paste the email content here..." required>{{ input_text if input_text else '' }}</textarea>
+                    </div>
+                    
+                    <button type="submit" class="btn">
+                        <i class="fas fa-robot"></i> Analyze for Spam
+                    </button>
+                    
+                    <button type="button" class="btn btn-reset" onclick="resetForm()">
+                        <i class="fas fa-redo"></i> Clear
+                    </button>
+                </form>
+                
+                <div class="examples">
+                    <h3><i class="fas fa-lightbulb"></i> Try Examples:</h3>
+                    <button class="example-btn" onclick="loadExample('spam')">🎯 Spam Example</button>
+                    <button class="example-btn" onclick="loadExample('ham')">✅ Legitimate Example</button>
+                </div>
+            </div>
+            
+            <div class="result-section">
+                {% if result %}
+                    {% if is_error %}
+                        <div class="error">
+                            <i class="fas fa-exclamation-triangle"></i> {{ result }}
+                        </div>
+                    {% else %}
+                        <div class="result-box">
+                            <div class="prediction {{ 'spam' if is_spam else 'ham' }}">
+                                <i class="fas {{ 'fa-exclamation-triangle' if is_spam else 'fa-check-circle' }}"></i>
+                                {{ result }}
+                            </div>
+                            <div class="confidence">
+                                Confidence: {{ confidence }}
+                            </div>
+                        </div>
+                        
+                        <div class="probability-section">
+                            <div class="probability-box spam-prob">
+                                <div class="prob-value">{{ spam_prob }}</div>
+                                <div class="prob-label">Spam Probability</div>
+                            </div>
+                            <div class="probability-box ham-prob">
+                                <div class="prob-value">{{ ham_prob }}</div>
+                                <div class="prob-label">Ham Probability</div>
+                            </div>
+                        </div>
+                        
+                        {% if features %}
+                        <div class="features-section">
+                            <div class="features-title">
+                                <i class="fas fa-key"></i> Key Features Detected:
+                            </div>
+                            <div class="features-list">
+                                {% for feature in features %}
+                                    <span class="feature-tag">{{ feature }}</span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="stats">
+                            <div class="stat-box">
+                                <div class="stat-value">{{ input_length }}</div>
+                                <div class="stat-label">Characters in Input</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">{{ clean_length if clean_length else 0 }}</div>
+                                <div class="stat-label">Characters After Cleaning</div>
+                            </div>
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="result-box" style="opacity: 0.7;">
+                        <div class="prediction">
+                            <i class="fas fa-search"></i> Waiting for Analysis
+                        </div>
+                        <p style="margin-top: 15px; color: #6b7280;">
+                            Enter an email in the left panel and click "Analyze for Spam" to see the results.
+                        </p>
+                    </div>
+                    
+                    <div class="probability-section" style="opacity: 0.7;">
+                        <div class="probability-box spam-prob">
+                            <div class="prob-value">--%</div>
+                            <div class="prob-label">Spam Probability</div>
+                        </div>
+                        <div class="probability-box ham-prob">
+                            <div class="prob-value">--%</div>
+                            <div class="prob-label">Ham Probability</div>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function resetForm() {
+            document.getElementById('emailForm').reset();
+            window.location.href = '/';
+        }
+        
+        function loadExample(type) {
+            const spamExample = `Subject: Cheap Software - Windows, Photoshop, Office!
+            
+            Get original software at unbelievable prices!
+            Windows XP Professional - $59.99 (Retail: $299)
+            Adobe Photoshop - $79.99
+            Microsoft Office - $69.99
+            
+            Limited time offer! Visit our website now: http://cheap-soft.com
+            
+            This is a one-time opportunity. Don't miss out!`;
+            
+            const hamExample = `Subject: HPL Nom for January 9, 2001
+            
+            Please find attached the nomination file for January 9, 2001.
+            File: hplnol_09.xls
+            
+            Please review and confirm the volumes by 5 PM today.
+            
+            Best regards,
+            Darren`;
+            
+            document.getElementById('email').value = type === 'spam' ? spamExample : hamExample;
+            
+            // Auto-resize textarea
+            const textarea = document.getElementById('email');
+            textarea.style.height = 'auto';
+            textarea.style.height = (textarea.scrollHeight) + 'px';
+        }
+        
+        // Auto-resize textarea as user types
+        const textarea = document.getElementById('email');
+        if (textarea) {
+            textarea.addEventListener('input', function() {
+                this.style.height = 'auto';
+                this.style.height = (this.scrollHeight) + 'px';
+            });
+        }
+    </script>
+</body>
+</html>
